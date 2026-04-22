@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>⌚ Pádel</title>
+<style>
+/* ─────────────────────────────────────────────
+   WATCH INTERFACE
+   Pantalla circular ~450×450px (Galaxy Watch Ultra)
+   Zona útil real (círculo inscrito): ~318px de ancho
+   Todo el diseño se contiene dentro del círculo.
+─────────────────────────────────────────────── */
+:root {
+  --bg:     #0a0a0f;
+  --ring:   #1a1a28;
+  --gold:   #c8a84b;
+  --navy:   #1a3a5c;
+  --green:  #2d7a55;
+  --text:   #ffffff;
+  --text2:  rgba(255,255,255,.55);
+  --text3:  rgba(255,255,255,.28);
+  --border: rgba(255,255,255,.1);
+  --red:    #d05050;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0;
+    -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  width: 100vw; height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  /* Escala proporcional para pantallas watch reales */
+  touch-action: manipulation;
+}
+
+/* ─── WATCH FRAME ─────────────────────────────────── */
+.watch {
+  width:  min(100vw, 100vh);
+  height: min(100vw, 100vh);
+  border-radius: 50%;
+  background: var(--bg);
+  position: relative;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-start;
+}
+
+/* ─── SCREENS (swipe entre pantallas) ────────────────
+   screen-main   → puntuación compacta + 2 botones +1
+   screen-score  → punto A / punto B (vista alternativa grande)
+   screen-ctrl   → deshacer · saque · pista
+──────────────────────────────────────────────────── */
+.screens {
+  width: 300%; height: 100%;
+  display: flex;
+  transition: transform .32s cubic-bezier(.4,0,.2,1);
+}
+.screen {
+  width: 33.333%; height: 100%;
+  flex-shrink: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 0 5%;
+  gap: 0;
+}
+
+/* ─── TOP STATUS BAR ─────────────────────────────── */
+.top-bar {
+  position: absolute; top: 10%; left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex; align-items: center; gap: 6px;
+}
+.tb-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--border);
+  transition: background .25s;
+}
+.tb-dot.active { background: var(--gold); }
+
+/* ─── CHRONO ─────────────────────────────────────── */
+.chrono {
+  position: absolute; top: 14%; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 1.5px; color: var(--text3);
+  font-variant-numeric: tabular-nums;
+  z-index: 10;
+}
+
+/* ─── SCREEN 0: MAIN SCORE + BUTTONS ────────────── */
+.score-panel {
+  width: 100%; display: flex; flex-direction: column;
+  align-items: stretch; gap: 0;
+  margin-top: 18%;
+}
+
+.team-block {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 10px;
+  transition: background .15s;
+}
+.team-block + .team-block { margin-top: 4px; }
+.team-block.serving { background: rgba(200,168,75,.1); }
+
+.tb-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.tb-serve {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold); flex-shrink: 0;
+  box-shadow: 0 0 6px rgba(200,168,75,.6);
+  visibility: hidden;
+}
+.team-block.serving .tb-serve { visibility: visible; }
+.tb-name {
+  font-size: 11px; font-weight: 700; color: var(--text2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 90px;
+}
+.tb-right { display: flex; align-items: baseline; gap: 5px; }
+.tb-pts {
+  font-size: 26px; font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--text); line-height: 1;
+  min-width: 36px; text-align: right;
+}
+.tb-pts.lead { color: var(--gold); }
+.tb-gms {
+  font-size: 13px; font-weight: 700; color: var(--text3);
+  font-variant-numeric: tabular-nums; min-width: 14px; text-align: right;
+}
+
+.divider {
+  width: 60%; height: 1px; background: var(--border);
+  margin: 5px auto;
+}
+
+/* Botones +1 en screen 0 */
+.mini-btns {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 6px; margin-top: 8px; padding: 0 4px;
+}
+.mini-btn {
+  background: transparent;
+  border-radius: 10px;
+  padding: 10px 6px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  cursor: pointer; border: 1.5px solid var(--border);
+  color: var(--text); transition: all .12s;
+  gap: 2px;
+}
+.mini-btn:active { transform: scale(.93); }
+.mini-btn.a-btn { border-color: rgba(200,168,75,.4); }
+.mini-btn.b-btn { border-color: rgba(45,122,85,.4); }
+.mini-btn:active.a-btn { background: rgba(200,168,75,.15); }
+.mini-btn:active.b-btn { background: rgba(45,122,85,.15); }
+.mini-btn .mb-name { font-size: 8px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: var(--text2); }
+.mini-btn .mb-plus { font-size: 20px; font-weight: 900; line-height: 1; }
+
+/* ─── SCREEN 1: BIG SCORE BUTTONS ───────────────── */
+.big-btns {
+  width: 100%; height: 100%;
+  display: grid; grid-template-rows: 1fr 1fr;
+  gap: 0; padding: 8% 5%;
+}
+.big-btn {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  border-radius: 14px;
+  border: none; cursor: pointer;
+  transition: all .12s; gap: 2px;
+  position: relative; overflow: hidden;
+}
+.big-btn + .big-btn { margin-top: 4%; }
+
+.big-btn.a-big {
+  background: linear-gradient(145deg, #1a2a4a 0%, #1a3a5c 100%);
+  border-top: 3px solid var(--gold);
+}
+.big-btn.b-big {
+  background: linear-gradient(145deg, #0e2a1c 0%, #1a4030 100%);
+  border-top: 3px solid var(--green);
+}
+.big-btn:active { transform: scale(.95); filter: brightness(1.2); }
+
+.bb-name { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.bb-plus { font-size: 44px; font-weight: 900; color: #fff; line-height: 1; }
+.bb-serve {
+  position: absolute; top: 8px; right: 10px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(200,168,75,.7);
+  display: none;
+}
+.big-btn.serving .bb-serve { display: block; }
+
+/* ─── SCREEN 2: CONTROLS ─────────────────────────── */
+.ctrl-grid {
+  width: 100%; display: flex; flex-direction: column;
+  gap: 7px; padding: 0 8px; margin-top: 14%;
+}
+.ctrl-btn {
+  background: rgba(255,255,255,.06);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 14px;
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer; color: var(--text);
+  transition: all .12s;
+}
+.ctrl-btn:active { background: rgba(255,255,255,.14); transform: scale(.97); }
+.ctrl-btn.danger { border-color: rgba(208,80,80,.3); }
+.ctrl-btn.danger:active { background: rgba(208,80,80,.12); }
+.ctrl-icon { font-size: 18px; width: 22px; text-align: center; flex-shrink: 0; }
+.ctrl-label { font-size: 12px; font-weight: 700; letter-spacing: .3px; }
+.ctrl-sub { font-size: 9px; color: var(--text3); font-weight: 600; margin-top: 1px; letter-spacing: .3px; }
+
+/* Selector de pista inline */
+.pista-row {
+  display: flex; gap: 5px; justify-content: center;
+  margin-top: 4px;
+}
+.pista-chip {
+  width: 36px; height: 28px; border-radius: 8px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--text2); font-size: 11px; font-weight: 800;
+  cursor: pointer; transition: all .12s;
+  display: flex; align-items: center; justify-content: center;
+}
+.pista-chip.active { background: var(--gold); border-color: var(--gold); color: #fff; }
+.pista-chip:active { transform: scale(.93); }
+
+/* ─── FINISHED OVERLAY ───────────────────────────── */
+.finished-badge {
+  display: none;
+  position: absolute; top: 22%; left: 50%;
+  transform: translateX(-50%);
+  background: var(--gold); color: #fff;
+  padding: 4px 12px; border-radius: 20px;
+  font-size: 9px; font-weight: 800;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  white-space: nowrap; z-index: 20;
+}
+.finished-badge.show { display: block; }
+
+/* ─── SET HISTORY STRIP ──────────────────────────── */
+.sets-strip {
+  position: absolute; bottom: 13%; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 5px; z-index: 10;
+  align-items: center;
+}
+.ss-set {
+  background: rgba(255,255,255,.08);
+  border: 1px solid var(--border);
+  border-radius: 5px; padding: 2px 6px;
+  font-size: 9px; font-weight: 800;
+  color: var(--text3); white-space: nowrap;
+}
+.ss-set .sw { color: var(--gold); }
+
+/* ─── INFO STATUS ─────────────────────────────────── */
+.status-chip {
+  position: absolute; bottom: 6%; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 5px; z-index: 10;
+}
+.sc-badge {
+  padding: 3px 9px; border-radius: 12px;
+  font-size: 8px; font-weight: 800;
+  letter-spacing: 1px; text-transform: uppercase;
+  white-space: nowrap;
+}
+.scb-tb { background: rgba(208,80,80,.2); color: #e08888; border: 1px solid rgba(208,80,80,.3); }
+.scb-adv { background: rgba(45,122,85,.2); color: #6dbf98; border: 1px solid rgba(45,122,85,.3); }
+.scb-set { background: rgba(255,255,255,.07); color: var(--text3); border: 1px solid var(--border); }
+
+/* ─── SWIPE HINT ──────────────────────────────────── */
+.swipe-hint {
+  position: absolute; bottom: 2%; left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase;
+  color: rgba(255,255,255,.15);
+  z-index: 10; pointer-events: none;
+}
+
+/* ─── TOAST ───────────────────────────────────────── */
+#toast {
+  position: absolute; bottom: 18%; left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  background: rgba(255,255,255,.12);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.15);
+  color: #fff; padding: 5px 14px; border-radius: 20px;
+  font-size: 9px; font-weight: 800;
+  opacity: 0; transition: all .25s;
+  pointer-events: none; z-index: 50;
+  white-space: nowrap; letter-spacing: .5px;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="watch" id="watch">
+
+  <!-- Indicadores de pantalla -->
+  <div class="top-bar">
+    <div class="tb-dot active" id="dot-0"></div>
+    <div class="tb-dot" id="dot-1"></div>
+    <div class="tb-dot" id="dot-2"></div>
+  </div>
+
+  <!-- Cronómetro -->
+  <div class="chrono" id="chrono">00:00</div>
+
+  <!-- Partido finalizado -->
+  <div class="finished-badge" id="fin-badge">Finalizado</div>
+
+  <!-- Historial de sets -->
+  <div class="sets-strip" id="sets-strip"></div>
+
+  <!-- Estado actual (tiebreak / ventaja) -->
+  <div class="status-chip" id="status-chip"></div>
+
+  <!-- CONTENEDOR DESLIZANTE DE PANTALLAS -->
+  <div class="screens" id="screens">
+
+    <!-- PANTALLA 0: SCORE COMPACTO + BOTONES +1 -->
+    <div class="screen" id="screen-0">
+      <div class="score-panel">
+        <div class="team-block" id="tb-A">
+          <div class="tb-left">
+            <div class="tb-serve"></div>
+            <div class="tb-name" id="s0-nameA">Pareja A</div>
+          </div>
+          <div class="tb-right">
+            <div class="tb-gms" id="s0-gmsA">0</div>
+            <div class="tb-pts" id="s0-ptsA">0</div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="team-block" id="tb-B">
+          <div class="tb-left">
+            <div class="tb-serve"></div>
+            <div class="tb-name" id="s0-nameB">Pareja B</div>
+          </div>
+          <div class="tb-right">
+            <div class="tb-gms" id="s0-gmsB">0</div>
+            <div class="tb-pts" id="s0-ptsB">0</div>
+          </div>
+        </div>
+        <div class="mini-btns">
+          <button class="mini-btn a-btn" onclick="addPoint('A')">
+            <span class="mb-name" id="s0-btnA">A</span>
+            <span class="mb-plus">+1</span>
+          </button>
+          <button class="mini-btn b-btn" onclick="addPoint('B')">
+            <span class="mb-name" id="s0-btnB">B</span>
+            <span class="mb-plus">+1</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANTALLA 1: BOTONES GRANDES -->
+    <div class="screen" id="screen-1" style="padding:0;">
+      <div class="big-btns">
+        <button class="big-btn a-big" id="bigA" onclick="addPoint('A')">
+          <span class="bb-name" id="s1-nameA">Pareja A</span>
+          <span class="bb-plus">+1</span>
+          <span class="bb-serve"></span>
+        </button>
+        <button class="big-btn b-big" id="bigB" onclick="addPoint('B')">
+          <span class="bb-name" id="s1-nameB">Pareja B</span>
+          <span class="bb-plus">+1</span>
+          <span class="bb-serve"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- PANTALLA 2: CONTROLES -->
+    <div class="screen" id="screen-2">
+      <div class="ctrl-grid">
+        <button class="ctrl-btn" onclick="undoPoint()">
+          <span class="ctrl-icon">↩</span>
+          <div><div class="ctrl-label">Deshacer</div><div class="ctrl-sub">Último punto</div></div>
+        </button>
+        <button class="ctrl-btn" onclick="changeServe()">
+          <span class="ctrl-icon">⇄</span>
+          <div><div class="ctrl-label">Cambiar saque</div><div class="ctrl-sub" id="ctrl-serve-info">—</div></div>
+        </button>
+        <div style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:12px;padding:10px 14px;">
+          <div style="font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">Pista activa</div>
+          <div class="pista-row">
+            <div class="pista-chip active" id="chip-1" onclick="setPista(1)">P1</div>
+            <div class="pista-chip" id="chip-2" onclick="setPista(2)">P2</div>
+            <div class="pista-chip" id="chip-3" onclick="setPista(3)">P3</div>
+          </div>
+        </div>
+        <button class="ctrl-btn danger" onclick="confirmReset()">
+          <span class="ctrl-icon">↺</span>
+          <div><div class="ctrl-label">Reiniciar</div><div class="ctrl-sub">Nuevo partido</div></div>
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /screens -->
+
+  <!-- Indicador swipe -->
+  <div class="swipe-hint">← deslizar →</div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let pistaId = 1;
+let state = null;
+let undoStack = [];
+let chronoTimer = null;
+const POINTS = ['0','15','30','40'];
+
+function defaultState() {
+  return {
+    nameA:'Pareja A', nameB:'Pareja B',
+    ptsA:0, ptsB:0, gmsA:0, gmsB:0, setsA:0, setsB:0,
+    setHistory:[], serving:'A', goldPoint:true,
+    tiebreak:false, advantage:null,
+    finished:false, winner:null,
+    startTime:Date.now(), currentSet:1
+  };
+}
+
+function storageKey() { return 'match_pista_' + pistaId; }
+
+function saveState() {
+  localStorage.setItem(storageKey(), JSON.stringify(state));
+  broadcast();
+}
+function loadState() {
+  const raw = localStorage.getItem(storageKey());
+  if (raw) { try { state = JSON.parse(raw); return; } catch(e){} }
+  state = defaultState();
+}
+
+// ─── BROADCAST ────────────────────────────────────────────────────────────────
+let bc = null;
+function initBC() {
+  if (typeof BroadcastChannel !== 'undefined') {
+    if (bc) bc.close();
+    bc = new BroadcastChannel('padel_sync');
+    bc.onmessage = e => { if (e.data && e.data.key === storageKey()) { loadState(); render(); } };
+  }
+}
+function broadcast() { if (bc) bc.postMessage({ key: storageKey(), state }); }
+window.addEventListener('storage', e => { if (e.key === storageKey()) { loadState(); render(); } });
+
+// ─── CHRONO ───────────────────────────────────────────────────────────────────
+function startChrono() {
+  if (chronoTimer) clearInterval(chronoTimer);
+  chronoTimer = setInterval(updateChrono, 1000);
+  updateChrono();
+}
+function updateChrono() {
+  if (!state) return;
+  const e = Math.floor((Date.now() - state.startTime) / 1000);
+  const m = Math.floor(e / 60), s = e % 60;
+  document.getElementById('chrono').textContent =
+    String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+// ─── POINT LOGIC ─────────────────────────────────────────────────────────────
+function pointLabel(team) {
+  if (state.tiebreak) return team === 'A' ? state.ptsA : state.ptsB;
+  if (!state.goldPoint && state.advantage !== null) {
+    if (state.ptsA === 3 && state.ptsB === 3) {
+      if (state.advantage === team) return 'AD';
+      return '40';
+    }
+  }
+  const pts = team === 'A' ? state.ptsA : state.ptsB;
+  return POINTS[Math.min(pts, 3)];
+}
+
+function addPoint(team) {
+  if (state.finished) { showToast('Partido finalizado'); return; }
+  undoStack.push(JSON.parse(JSON.stringify(state)));
+  if (undoStack.length > 20) undoStack.shift();
+  if (state.tiebreak) addTBPoint(team);
+  else addNormalPoint(team);
+  saveState(); render();
+}
+
+function addNormalPoint(team) {
+  const other = team === 'A' ? 'B' : 'A';
+  const my = team === 'A' ? state.ptsA : state.ptsB;
+  const their = team === 'A' ? state.ptsB : state.ptsA;
+  if (state.goldPoint) {
+    if (my === 3 && their === 3) { winGame(team); return; }
+  } else {
+    if (my === 3 && their === 3) {
+      if (state.advantage === null) { state.advantage = team; return; }
+      if (state.advantage === team) { winGame(team); return; }
+      if (state.advantage === other) { state.advantage = null; return; }
+    }
+  }
+  if (my >= 3 && their < 3) { winGame(team); return; }
+  if (team === 'A') state.ptsA++; else state.ptsB++;
+}
+
+function addTBPoint(team) {
+  if (team === 'A') state.ptsA++; else state.ptsB++;
+  if (state.ptsA >= 7 && state.ptsA - state.ptsB >= 2) { winGame('A'); return; }
+  if (state.ptsB >= 7 && state.ptsB - state.ptsA >= 2) { winGame('B'); return; }
+}
+
+function winGame(team) {
+  state.ptsA = 0; state.ptsB = 0; state.advantage = null;
+  if (state.tiebreak) state.serving = state.serving === 'A' ? 'B' : 'A';
+  state.tiebreak = false;
+  if (team === 'A') state.gmsA++; else state.gmsB++;
+  checkSet();
+}
+
+function checkSet() {
+  const a = state.gmsA, b = state.gmsB;
+  let winner = null;
+  if ((a===6&&b<=4)||(a===7&&b===5)||(a===7&&b===6)) winner='A';
+  if ((b===6&&a<=4)||(b===7&&a===5)||(b===7&&a===6)) winner='B';
+  if (a===6 && b===6 && !state.tiebreak) { state.tiebreak=true; return; }
+  if (winner) {
+    state.setHistory.push({a:state.gmsA, b:state.gmsB});
+    if (winner==='A') state.setsA++; else state.setsB++;
+    state.gmsA=0; state.gmsB=0; state.tiebreak=false;
+    state.currentSet++; state.serving=state.serving==='A'?'B':'A';
+    if (state.setsA===2||state.setsB===2) { state.finished=true; state.winner=winner; }
+  }
+}
+
+function undoPoint() {
+  if (!undoStack.length) { showToast('Nada que deshacer'); return; }
+  state = undoStack.pop();
+  saveState(); render(); showToast('Deshecho');
+}
+
+function changeServe() {
+  if (state.finished) return;
+  undoStack.push(JSON.parse(JSON.stringify(state)));
+  state.serving = state.serving === 'A' ? 'B' : 'A';
+  saveState(); render();
+  showToast('Saque: ' + (state.serving === 'A' ? state.nameA : state.nameB));
+}
+
+function confirmReset() {
+  if (confirm('¿Reiniciar partido en Pista ' + pistaId + '?')) {
+    const nA = state.nameA, nB = state.nameB;
+    state = defaultState(); state.nameA = nA; state.nameB = nB;
+    undoStack = []; saveState(); render(); showToast('Reiniciado');
+  }
+}
+
+function setPista(n) {
+  pistaId = n; initBC(); loadState(); undoStack = [];
+  render(); showToast('Pista ' + n);
+}
+
+// ─── SWIPE ────────────────────────────────────────────────────────────────────
+let currentScreen = 0;
+const TOTAL_SCREENS = 3;
+let touchStartX = 0, touchStartY = 0;
+let isDragging = false;
+
+const screensEl = document.getElementById('screens');
+
+screensEl.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  isDragging = false;
+}, { passive: true });
+
+screensEl.addEventListener('touchmove', e => {
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = e.touches[0].clientY - touchStartY;
+  if (!isDragging && Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+    isDragging = true;
+  }
+  if (isDragging) e.preventDefault();
+}, { passive: false });
+
+screensEl.addEventListener('touchend', e => {
+  if (!isDragging) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 40) {
+    if (dx < 0 && currentScreen < TOTAL_SCREENS - 1) currentScreen++;
+    if (dx > 0 && currentScreen > 0) currentScreen--;
+    goScreen(currentScreen);
+  }
+  isDragging = false;
+});
+
+function goScreen(n) {
+  currentScreen = n;
+  screensEl.style.transform = 'translateX(-' + (n * 33.333) + '%)';
+  document.querySelectorAll('.tb-dot').forEach((d,i) => d.classList.toggle('active', i===n));
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function render() {
+  const lA = String(pointLabel('A'));
+  const lB = String(pointLabel('B'));
+
+  // Screen 0
+  document.getElementById('s0-nameA').textContent = state.nameA;
+  document.getElementById('s0-nameB').textContent = state.nameB;
+  document.getElementById('s0-btnA').textContent = state.nameA.split(' ')[0];
+  document.getElementById('s0-btnB').textContent = state.nameB.split(' ')[0];
+  document.getElementById('s0-gmsA').textContent = state.gmsA;
+  document.getElementById('s0-gmsB').textContent = state.gmsB;
+  const pA0 = document.getElementById('s0-ptsA');
+  const pB0 = document.getElementById('s0-ptsB');
+  pA0.textContent = lA; pB0.textContent = lB;
+  const aLead = state.tiebreak ? state.ptsA > state.ptsB : state.ptsA > state.ptsB;
+  pA0.classList.toggle('lead', aLead);
+  pB0.classList.toggle('lead', !aLead && (state.tiebreak ? state.ptsB > state.ptsA : state.ptsB > state.ptsA));
+
+  document.getElementById('tb-A').classList.toggle('serving', state.serving === 'A');
+  document.getElementById('tb-B').classList.toggle('serving', state.serving === 'B');
+
+  // Screen 1
+  document.getElementById('s1-nameA').textContent = state.nameA;
+  document.getElementById('s1-nameB').textContent = state.nameB;
+  document.getElementById('bigA').classList.toggle('serving', state.serving === 'A');
+  document.getElementById('bigB').classList.toggle('serving', state.serving === 'B');
+  const finA = state.finished; 
+  document.getElementById('bigA').style.opacity = finA ? '.35' : '';
+  document.getElementById('bigB').style.opacity = finA ? '.35' : '';
+
+  // Screen 2 - serve info
+  document.getElementById('ctrl-serve-info').textContent =
+    'Sirve: ' + (state.serving === 'A' ? state.nameA : state.nameB);
+
+  // Pista chips
+  [1,2,3].forEach(n => {
+    document.getElementById('chip-' + n).classList.toggle('active', n === pistaId);
+  });
+
+  // Finished badge
+  const fin = document.getElementById('fin-badge');
+  fin.classList.toggle('show', state.finished);
+
+  // Set history strip
+  const strip = document.getElementById('sets-strip');
+  strip.innerHTML = '';
+  state.setHistory.forEach((s, i) => {
+    const aW = s.a > s.b;
+    const d = document.createElement('div');
+    d.className = 'ss-set';
+    d.innerHTML = `<span class="${aW?'sw':''}">${s.a}</span>–<span class="${!aW?'sw':''}">${s.b}</span>`;
+    strip.appendChild(d);
+  });
+
+  // Status chip
+  const sc = document.getElementById('status-chip');
+  sc.innerHTML = '';
+  const addSC = (cls, txt) => {
+    const b = document.createElement('div');
+    b.className = 'sc-badge ' + cls;
+    b.textContent = txt;
+    sc.appendChild(b);
+  };
+  if (state.tiebreak) addSC('scb-tb', 'Tiebreak');
+  if (state.advantage) addSC('scb-adv', 'AD');
+  if (!state.tiebreak && !state.advantage) addSC('scb-set', 'Set ' + state.currentSet);
+
+  updateChrono();
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+initBC();
+loadState();
+render();
+startChrono();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
